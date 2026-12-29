@@ -11,11 +11,14 @@ if not os.path.isdir(bookdir):
     print('no book dir at', bookdir); sys.exit(0)
 
 done = 0; with_lic = 0; missing = 0; noidx = 0
-for name in os.listdir(bookdir):
-    if not name.endswith('.html'):
-        continue
-    rid = name[:-5]
-    p = os.path.join(bookdir, name)
+targets = []
+for root, dirs, files in os.walk(bookdir):
+    for f in files:
+        if f == 'index.html':
+            targets.append((os.path.basename(root), os.path.join(root, f)))
+    if 'index.html' not in files and not dirs:
+        pass
+for rid, p in targets:
     h = open(p, encoding='utf-8').read()
     e = lic.get(rid, {})
     st = e.get('st') or '4'
@@ -51,7 +54,7 @@ for name in os.listdir(bookdir):
         noidx += 1
     open(p, 'w', encoding='utf-8').write(h)
     done += 1
-sizes = [os.path.getsize(os.path.join(bookdir, f)) for f in os.listdir(bookdir) if f.endswith('.html')]
+sizes = [os.path.getsize(p) for _, p in targets]
 stats = ('pages=%d\ntotal_bytes=%d\navg_bytes=%d\nlicense_named=%d\nunavailable=%d\nnoindex_added=%d\n'
          % (done, sum(sizes), sum(sizes) // max(len(sizes), 1), with_lic, missing, noidx))
 open(os.path.join(site, 'stats.txt'), 'w', encoding='utf-8').write(stats)
