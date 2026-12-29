@@ -129,3 +129,148 @@ stats = ('pages=%d\ntotal_bytes=%d\navg_bytes=%d\nlicense_named=%d\nunavailable=
          % (done, sum(sizes), sum(sizes) // max(len(sizes), 1), with_lic, missing, noidx))
 open(os.path.join(site, 'stats.txt'), 'w', encoding='utf-8').write(stats)
 print(stats)
+
+
+# ===== معاينة: صفحة «كيف نعدّ؟» + تعريف الرقم + سطر آخر تحديث =====
+BASE = '/miraj-preview-licenses'
+LIVE = 'https://samisaleh875-ai.github.io/miraj/'
+
+def _ad(n):
+    return str(n).translate(str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩'))
+
+def _fetch(url):
+    import urllib.request
+    req = urllib.request.Request(url, headers={'User-Agent': 'miraj-preview-build'})
+    return urllib.request.urlopen(req, timeout=45).read().decode('utf-8')
+
+MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+          'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
+
+def counting_pages(site):
+    try:
+        home = _fetch(LIVE)
+    except Exception as ex:
+        print('counting_pages: live home fetch failed:', ex)
+        return
+
+    def grab(pat):
+        m = re.search(pat, home, re.S)
+        return (m.group(1).strip() if m else '')
+
+    read_n = grab(r'<span class="bc-read">[^\u0660-\u06690-9]*([\u0660-\u06690-9][\u0660-\u06690-9\u066c,. ]*)')
+    all_n = grab(r'<span id="bcAll">([^<]+)</span>')
+    works_n = grab(r'<span id="bcWorks">([^<]+)</span>')
+    dup_n = grab(r'<span id="bcDup">([^<]+)</span>')
+    build = grab(r'<meta name="build" content="([^"]+)"')
+    when = ''
+    mb = re.match(r'(\d{4})(\d{2})(\d{2})', build)
+    if mb:
+        when = '%s %s %s' % (_ad(int(mb.group(3))), MONTHS[int(mb.group(2)) - 1], _ad(mb.group(1)))
+
+    # --- الصفحة الرئيسية: تعريف الرقم + سطر آخر تحديث + رابط الصفحة ---
+    h = home
+    defn = ('<span class="bc-read">· %s متاح للقراءة الآن'
+            '<span class="bc-def">أي كتاب له ملف قراءة مباشر عندنا على الموقع. '
+            'صفحات البيانات فقط لا تُحتسب في هذا الرقم.</span></span>') % (read_n or '—')
+    h = re.sub(r'<span class="bc-read">.*?</span>', defn, h, count=1, flags=re.S)
+
+    bar = ('<div class="cnt-upd" dir="rtl">آخر تحديث للبيانات: <b>%s</b>'
+           ' <span class="cnt-sep">·</span> '
+           '<a href="%s/how-we-count.html">كيف نعدّ الأرقام؟</a></div>') % (when or '—', BASE)
+    h = h.replace('<body>', '<body>\n' + bar, 1)
+
+    h = h.replace('<div class="shortcuts">',
+                  '<div class="shortcuts">\n      <a href="%s/how-we-count.html">كيف نعدّ؟</a>' % BASE, 1)
+
+    style = ('<style>'
+             '.bc-def{display:block;font-size:13px;line-height:1.85;opacity:.78;margin-top:6px}'
+             '.cnt-upd{max-width:1100px;margin:10px auto 0;padding:9px 16px;border-radius:12px;'
+             'background:rgba(127,127,127,.12);font-size:13px;text-align:center;line-height:1.9}'
+             '.cnt-upd b{font-weight:800}.cnt-sep{opacity:.6;margin:0 6px}'
+             '.cnt-upd a{text-decoration:underline}'
+             '</style>')
+    h = h.replace('</head>', style + '\n</head>', 1)
+
+    if 'name="robots"' not in h:
+        h = h.replace('<meta charset="utf-8">',
+                      '<meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive">', 1)
+
+    h = re.sub(r'(href|src)="/miraj/', r'\1="' + LIVE, h)
+    h = h.replace("fetch('/miraj/counts.json", "fetch('" + LIVE + "counts.json")
+    open(os.path.join(site, 'index.html'), 'w', encoding='utf-8').write(h)
+
+    # --- صفحة «كيف نعدّ؟» ---
+    rows = [
+        ('كتاب', 'ملف منشور: صفحة كتاب واحدة على الموقع.'),
+        ('عمل', 'نص أصلي واحد، مهما تكرّرت طبعاته أو نسخه.'),
+        ('نسخة', 'طبعة أو ترجمة من العمل: نفس النص بإخراج أو لغة مختلفة.'),
+        ('سجل', 'صفحة فهرسة: قيد في فهرس مصدر (مكتبة أو مستودع)، ممكن يكون من غير ملف قراءة عندنا.'),
+        ('متاح للقراءة الآن', 'كتاب له ملف قراءة مباشر عندنا على الموقع.'),
+    ]
+    trs = '\n'.join('<tr><th>%s</th><td>%s</td></tr>' % (E(a), E(b)) for a, b in rows)
+    page = '''<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>كيف نعدّ؟ — مِعراج</title>
+<link rel="stylesheet" href="%(live)sassets/fonts-arabic.css">
+<style>
+:root{--bg:#0f1f38;--fg:#eef3fb;--mut:#9fb0c9;--line:rgba(255,255,255,.14);--acc:#7fc4ff}
+@media (prefers-color-scheme:light){:root{--bg:#f7f9fc;--fg:#12233b;--mut:#5b6b83;--line:rgba(0,0,0,.12);--acc:#1b6fb8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);line-height:1.95;
+ font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;font-size:17px}
+.wrap{max-width:820px;margin:0 auto;padding:28px 18px 64px}
+h1{font-size:1.9rem;margin:.2em 0 .1em;line-height:1.4}
+.sub{color:var(--mut);margin:0 0 26px}
+h2{font-size:1.2rem;margin:34px 0 10px;line-height:1.5}
+p{margin:0 0 12px}
+table{width:100%%;border-collapse:collapse;margin:8px 0 18px}
+th,td{text-align:right;vertical-align:top;padding:11px 10px;border-bottom:1px solid var(--line)}
+th{width:38%%;font-weight:800;color:var(--acc);white-space:nowrap}
+a{color:var(--acc)}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0}
+.num{font-weight:800}
+.top{display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between;
+ border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:22px}
+.top a{text-decoration:none;font-weight:700}
+footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="%(base)s/">← الرئيسية</a><span>مِعراج</span></div>
+<h1>كيف نعدّ؟</h1>
+<p class="sub">كل رقم على مِعراج بيتحسب بقاعدة واحدة، والقواعد مكتوبة هنا بالحرف — عشان أي رقم تشوفه تعرف بالظبط بيعد إيه.</p>
+
+<h2>المصطلحات</h2>
+<table>%(rows)s</table>
+
+<h2>ليه الأرقام مختلفة؟</h2>
+<p>لأن كل رقم بيعد حاجة تانية. الأكبر هو <b>السجلات</b> (كل قيد فهرسة عندنا)، وبعده <b>الأعمال</b> (نص أصلي واحد بعد ما المكرّر يتحسب مرة واحدة)، وأصغرهم <b>المتاح للقراءة</b> — لأنه بيعد بس اللي له ملف قراءة عندنا.</p>
+<div class="card">
+<p>السجلات الظاهرة: <span class="num">%(all_n)s</span> سجلًا.</p>
+<p>الأعمال الفريدة: <span class="num">%(works_n)s</span> عملًا، بعد حساب المكرّر (<span class="num">%(dup_n)s</span>) مرة واحدة.</p>
+<p>متاح للقراءة الآن: <span class="num">%(read_n)s</span> كتابًا — كل واحد له ملف قراءة مباشر عندنا على الموقع.</p>
+</div>
+
+<h2>الأقسام الأجنبية</h2>
+<p>صفحات الأقسام الأجنبية على الموقع صفحات بيانات: اسم المصدر، نوع الترخيص، ورابط المصدر الرسمي. مفيش عندنا ملف قراءة ليها، فمش بتدخل في «متاح للقراءة الآن». الكتب نفسها موجودة في العرض وبتتحسب في الكتب والأعمال.</p>
+
+<h2>الأرقام ما بتنزلش</h2>
+<p>مفيش كتاب بيتشال من العرض. الكتاب اللي مصدره مش متاح بيتعلّم «غير متاح عند المصدر» ويفضل في مكانه.</p>
+
+<footer>آخر تحديث للبيانات: <b>%(when)s</b> — بيتحدّث مع كل بناء للموقع.</footer>
+</div>
+</body>
+</html>
+''' % {'live': LIVE, 'base': BASE, 'rows': trs, 'all_n': all_n or '—',
+       'works_n': works_n or '—', 'dup_n': dup_n or '—',
+       'read_n': read_n or '—', 'when': when or '—'}
+    open(os.path.join(site, 'how-we-count.html'), 'w', encoding='utf-8').write(page)
+    print('counting_pages: index.html + how-we-count.html written (read=%s all=%s works=%s when=%s)'
+          % (read_n, all_n, works_n, when))
+
+counting_pages(site)
