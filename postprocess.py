@@ -5,6 +5,7 @@ import json, os, re, sys, html
 
 site = sys.argv[1]
 licmap_path = sys.argv[2]
+css_base = sys.argv[3] if len(sys.argv) > 3 else '/miraj-preview-licenses'
 lic = json.load(open(licmap_path, encoding='utf-8'))
 bookdir = os.path.join(site, 'book')
 if not os.path.isdir(bookdir):
@@ -30,6 +31,7 @@ for root, dirs, files in os.walk(bookdir):
             targets.append((rid, os.path.join(root, f)))
 
 done = with_lic = missing = noidx = 0
+css_done = False
 for rid, p in targets:
     h = open(p, encoding='utf-8').read()
     e = lic.get(rid, {})
@@ -99,9 +101,23 @@ for rid, p in targets:
     block.append('</div>')
     h = h.replace('</main>', ''.join(block) + '</main>', 1)
 
+    # clean meta descriptions: drop the raw language code and the download claim
+    src_name = 'مكتبة OAPEN' if rid.startswith('oapen') else 'دليل DOAB'
+    clean = '%s — %s. بيانات الكتاب ورخصته من سجل %s الرسمي.' % (e.get('t') or '', author, src_name)
+    h = re.sub(r'<meta name="description" content="[^"]*">', '<meta name="description" content="%s">' % E(clean), h, count=1)
+    h = re.sub(r'<meta property="og:description" content="[^"]*">', '<meta property="og:description" content="%s">' % E(clean), h, count=1)
+
     # source code -> proper name
     h = h.replace('بيانات هذا الكتاب من oapen.', 'بيانات هذا الكتاب من مكتبة OAPEN.')
     h = h.replace('بيانات هذا الكتاب من doab.', 'بيانات هذا الكتاب من دليل DOAB.')
+    # extract the shared inline CSS into one file
+    mcss = re.search(r'<style>(.*?)</style>', h, re.S)
+    if mcss:
+        css = mcss.group(1)
+        if not css_done:
+            open(os.path.join(site, 'book.css'), 'w', encoding='utf-8').write(css)
+            css_done = True
+        h = h[:mcss.start()] + '<link rel="stylesheet" href="%s/book.css">' % css_base + h[mcss.end():]
     if 'noindex' not in h:
         h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive">', 1)
         noidx += 1
