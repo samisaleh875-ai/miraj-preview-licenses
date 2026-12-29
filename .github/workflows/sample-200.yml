@@ -45,21 +45,6 @@ jobs:
         run: |
           set -euo pipefail
           python3 pub/postprocess.py out pub/licenses_map.json
-      - name: إحصاءات البناء
-        run: |
-          set -euo pipefail
-          n=$(find out/book -name '*.html' | wc -l)
-          sz=$(du -sb out/book | cut -f1)
-          deed=$(grep -rl "creativecommons.org" out/book | wc -l)
-          src=$(grep -rl "سجل الكتاب في المصدر" out/book | wc -l)
-          noidx=$(grep -rl "noindex" out/book | wc -l)
-          echo "pages=$n" > out/stats.txt
-          echo "total_bytes=$sz" >> out/stats.txt
-          echo "avg_bytes=$((sz / (n>0?n:1)))" >> out/stats.txt
-          echo "with_deed=$deed" >> out/stats.txt
-          echo "with_source_link=$src" >> out/stats.txt
-          echo "noindex=$noidx" >> out/stats.txt
-          cat out/stats.txt
       - name: رفع صفحة المعاينة
         uses: actions/upload-pages-artifact@v3
         with:
