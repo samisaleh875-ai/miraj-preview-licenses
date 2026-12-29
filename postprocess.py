@@ -51,4 +51,8 @@ for name in os.listdir(bookdir):
         noidx += 1
     open(p, 'w', encoding='utf-8').write(h)
     done += 1
-print('pages', done, 'license_named', with_lic, 'unavailable', missing, 'noindex_added', noidx)
+sizes = [os.path.getsize(os.path.join(bookdir, f)) for f in os.listdir(bookdir) if f.endswith('.html')]
+stats = ('pages=%d\ntotal_bytes=%d\navg_bytes=%d\nlicense_named=%d\nunavailable=%d\nnoindex_added=%d\n'
+         % (done, sum(sizes), sum(sizes) // max(len(sizes), 1), with_lic, missing, noidx))
+open(os.path.join(site, 'stats.txt'), 'w', encoding='utf-8').write(stats)
+print(stats)
