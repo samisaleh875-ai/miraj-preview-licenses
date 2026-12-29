@@ -14,10 +14,9 @@ done = 0; with_lic = 0; missing = 0; noidx = 0
 targets = []
 for root, dirs, files in os.walk(bookdir):
     for f in files:
-        if f == 'index.html':
-            targets.append((os.path.basename(root), os.path.join(root, f)))
-    if 'index.html' not in files and not dirs:
-        pass
+        if f.endswith('.html'):
+            rid = os.path.basename(root) if f == 'index.html' else f[:-5]
+            targets.append((rid, os.path.join(root, f)))
 for rid, p in targets:
     h = open(p, encoding='utf-8').read()
     e = lic.get(rid, {})
