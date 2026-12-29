@@ -169,10 +169,14 @@ def counting_pages(site):
 
     # --- الصفحة الرئيسية: تعريف الرقم + سطر آخر تحديث + رابط الصفحة ---
     h = home
-    defn = ('<span class="bc-read">· %s متاح للقراءة الآن'
-            '<span class="bc-def">أي كتاب له ملف قراءة مباشر عندنا على الموقع. '
-            'صفحات البيانات فقط لا تُحتسب في هذا الرقم.</span></span>') % (read_n or '—')
-    h = re.sub(r'<span class="bc-read">.*?</span>', defn, h, count=1, flags=re.S)
+    # التعريف لازم يبقى ظاهر: .bc-read مخفي بالـCSS على الموقع، فبنحطه في سطر مستقل
+    defn = ('<p class="bc-def" dir="rtl">«متاح للقراءة الآن» = أي كتاب له ملف قراءة '
+            'مباشر عندنا على الموقع. صفحات البيانات فقط لا تُحتسب في هذا الرقم.</p>')
+    mnote = re.search(r'<p class="bc-note"[^>]*>.*?</p>', h, flags=re.S)
+    if mnote:
+        h = h[:mnote.end()] + defn + h[mnote.end():]
+    else:
+        print('counting_pages: مفيش bc-note — التعريف مااتحطش')
 
     bar = ('<div class="cnt-upd" dir="rtl">آخر تحديث للبيانات: <b>%s</b>'
            ' <span class="cnt-sep">·</span> '
@@ -183,7 +187,7 @@ def counting_pages(site):
                   '<div class="shortcuts">\n      <a href="%s/how-we-count.html">كيف نعدّ؟</a>' % BASE, 1)
 
     style = ('<style>'
-             '.bc-def{display:block;font-size:13px;line-height:1.85;opacity:.78;margin-top:6px}'
+             '.bc-def{display:block;font-size:13.5px;line-height:1.9;opacity:.82;margin:8px auto 0;max-width:640px;text-align:center}'
              '.cnt-upd{max-width:1100px;margin:10px auto 0;padding:9px 16px;border-radius:12px;'
              'background:rgba(127,127,127,.12);font-size:13px;text-align:center;line-height:1.9}'
              '.cnt-upd b{font-weight:800}.cnt-sep{opacity:.6;margin:0 6px}'
