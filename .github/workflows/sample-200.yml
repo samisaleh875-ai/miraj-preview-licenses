@@ -27,12 +27,16 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: pub
+      - name: تجهيز مجلد meta من الشاردات
+        run: |
+          set -euo pipefail
+          python3 -c "import json,glob,os;os.makedirs('out_meta',exist_ok=True);[json.dump({r[0]:r for r in json.load(open(p))},open('out_meta/'+os.path.basename(p),'w'),ensure_ascii=False) for p in sorted(glob.glob('site/data/books-*.json'))];print('meta shards',len(os.listdir('out_meta')))"
       - name: توليد صفحات العيّنة بالمولّد الحقيقي
         run: |
           set -euo pipefail
           mkdir -p out
           python3 site/scripts/gen_book_pages.py \
-            --meta site/data/meta \
+            --meta out_meta \
             --out out \
             --books site/data/books.json \
             --ids-file pub/ids200.json \
