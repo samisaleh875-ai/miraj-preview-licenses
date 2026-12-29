@@ -45,10 +45,21 @@ jobs:
         run: |
           set -euo pipefail
           python3 pub/postprocess.py out pub/licenses_map.json
-      - name: فهرس المعاينة
+      - name: إحصاءات البناء
         run: |
           set -euo pipefail
-          python3 -c "import os;ids=sorted(f[:-5] for f in os.listdir('out/book') if f.endswith('.html'));items=''.join('<li><a href=\"book/%s.html\">%s</a></li>'%(i,i) for i in ids);open('out/index.html','w',encoding='utf-8').write('<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"robots\" content=\"noindex,nofollow,noarchive\"><title>معاينة مِعراج</title></head><body style=\"background:#0a172b;color:#edf2f8;font:18px/1.9 Tahoma,sans-serif;padding:24px\"><h1>معاينة داخلية — غير منشورة</h1><p>%d صفحة</p><ul>%s</ul></body></html>'%(len(ids),items));print('index',len(ids))"
+          n=$(find out/book -name '*.html' | wc -l)
+          sz=$(du -sb out/book | cut -f1)
+          deed=$(grep -rl "creativecommons.org" out/book | wc -l)
+          src=$(grep -rl "سجل الكتاب في المصدر" out/book | wc -l)
+          noidx=$(grep -rl "noindex" out/book | wc -l)
+          echo "pages=$n" > out/stats.txt
+          echo "total_bytes=$sz" >> out/stats.txt
+          echo "avg_bytes=$((sz / (n>0?n:1)))" >> out/stats.txt
+          echo "with_deed=$deed" >> out/stats.txt
+          echo "with_source_link=$src" >> out/stats.txt
+          echo "noindex=$noidx" >> out/stats.txt
+          cat out/stats.txt
       - name: رفع صفحة المعاينة
         uses: actions/upload-pages-artifact@v3
         with:
